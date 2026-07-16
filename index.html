@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metro Rail AI Panel</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #0e1520;
+  --panel: #161f2c;
+  --panel-2: #1c2735;
+  --line: #2a3646;
+  --text: #ffffff;
+  --text-dim: #8a99a8;
+  --green: #4fbf7a;
+  --amber: #e8a63d;
+  --red: #e15353;
+  --rail-yellow: #f2c14e;
+}
+html, body { margin: 0; background: var(--bg); }
+* { box-sizing: border-box; }
+.mrp-root {
+  font-family: 'IBM Plex Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  padding: 16px 20px 20px;
+  border-radius: 6px;
+  max-width: 1400px;
+  margin: 0 auto;
+  zoom: 1.0; /* pura panel eikhane boro/choto hoy - number kombeshi korle size change hobe (1 = original) */
+}
+.mrp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--rail-yellow);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mrp-head h1 {
+  font-family: 'Oswald', sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  margin: 0;
+  color: var(--text);
+}
+.mrp-head span { font-size: 12px; color: var(--text-dim); letter-spacing: 1px; }
+.mrp-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.mrp-tab {
+  font-family: 'Oswald', sans-serif; font-weight: 500; font-size: 12px;
+  letter-spacing: 1px; text-transform: uppercase;
+  background: var(--panel); color: var(--text-dim);
+  border: 1px solid var(--line); padding: 7px 14px; cursor: pointer;
+  border-radius: 3px 3px 0 0;
+}
+.mrp-tab.active { background: var(--panel-2); color: var(--rail-yellow); border-bottom: 1px solid var(--panel-2); }
+.mrp-panel { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; }
+
+/* two-column layout: inputs/status/tracks on the left, chart on the right -> wider & shorter page */
+.mrp-predict-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: start; }
+@media (max-width: 880px) { .mrp-predict-grid { grid-template-columns: 1fr; } }
+
+.mrp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.mrp-field label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; }
+/* input box font size is intentionally left unchanged */
+.mrp-field input[type=number] {
+  width: 100%; background: var(--bg); border: 1px solid var(--line);
+  color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 14px;
+  padding: 8px 9px; border-radius: 3px;
+}
+.mrp-field input[type=number]:focus { outline: none; border-color: var(--rail-yellow); }
+.mrp-hint { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+.mrp-btn {
+  font-family: 'Oswald', sans-serif; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; background: var(--rail-yellow); color: #14202e;
+  border: none; padding: 10px 20px; border-radius: 3px; cursor: pointer; font-size: 12px;
+}
+.mrp-btn:hover { filter: brightness(1.08); }
+.mrp-btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+
+.mrp-warn { display: none; margin-top: 10px; font-size: 13px; color: var(--amber); background: rgba(232,166,61,0.08); border: 1px solid rgba(232,166,61,0.35); padding: 8px 10px; border-radius: 3px; line-height: 1.4; }
+
+.mrp-report { margin-top: 14px; display: none; }
+.mrp-status-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.mrp-light { width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 10px currentColor; flex-shrink: 0; }
+.mrp-status-text { font-family: 'Oswald', sans-serif; font-size: 24px; font-weight: 600; letter-spacing: 0.5px; line-height: 1.1; }
+.mrp-health { font-size: 14px; color: var(--text); }
+
+.mrp-top-grid { display: grid; grid-template-columns: 140px 1fr; gap: 16px; margin-bottom: 4px; }
+@media (max-width: 520px) { .mrp-top-grid { grid-template-columns: 1fr; } }
+
+.mrp-gauge-box { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mrp-gauge-box .g-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; }
+
+.mrp-track-wrap { margin-bottom: 10px; }
+.mrp-track-wrap:last-child { margin-bottom: 0; }
+.mrp-track-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+.mrp-track-label span:last-child { color: var(--text); font-weight: 600; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.mrp-track { position: relative; height: 18px; background: var(--bg); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.mrp-track-fill { position: absolute; top: 0; left: 0; height: 100%; transition: width 0.4s ease; }
+.mrp-track-ties { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: space-between; padding: 0 2px; }
+.mrp-track-ties div { width: 2px; background: rgba(0,0,0,0.35); height: 100%; }
+.mrp-track-marker { position: absolute; top: -5px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--rail-yellow); transform: translateX(-5px); transition: left 0.4s ease; }
+
+.mrp-chart-wrap { border-top: 1px solid var(--line); padding-top: 10px; }
+@media (min-width: 881px) { .mrp-chart-wrap { border-top: none; padding-top: 0; border-left: 1px solid var(--line); padding-left: 22px; height: 100%; } }
+.mrp-chart-label { font-size: 12px; color: var(--text); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+.mrp-chart-box svg { width: 100%; height: auto; display: block; overflow: visible; }
+.mrp-extrap-note { font-size: 11px; color: var(--amber); margin-top: 6px; }
+
+.mrp-table-wrap { overflow-x: auto; }
+table.mrp-table { border-collapse: collapse; width: 100%; font-size: 11px; }
+table.mrp-table th, table.mrp-table td { border: 1px solid var(--line); padding: 4px 5px; text-align: center; }
+table.mrp-table th { background: var(--panel); color: var(--rail-yellow); font-family: 'Oswald', sans-serif; font-weight: 500; letter-spacing: 0.5px; font-size: 10px; text-transform: uppercase; }
+table.mrp-table td input {
+  width: 58px; background: var(--bg); border: 1px solid var(--line); color: var(--text);
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 3px; border-radius: 2px; text-align: center;
+}
+.mrp-save-row { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+.mrp-msg { font-size: 12px; color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="mrp-root">
+  <div class="mrp-head">
+    <h1>Metro Rail AI Panel</h1>
+    <span>Bearing Condition Diagnostic</span>
+  </div>
+
+  <div class="mrp-tabs">
+    <div class="mrp-tab active" data-tab="predict">Predict</div>
+    <div class="mrp-tab" data-tab="dataset">Dataset</div>
+  </div>
+
+  <div id="mrp-tab-predict" class="mrp-panel">
+    <div class="mrp-predict-grid">
+      <div class="mrp-left">
+        <div class="mrp-grid">
+          <div class="mrp-field">
+            <label>Vibration (g)</label>
+            <input type="number" id="mrp-v" step="0.01" placeholder="e.g. 9.0">
+            <div class="mrp-hint" id="mrp-hint-v">Typical range —</div>
+          </div>
+          <div class="mrp-field">
+            <label>Temperature (°C)</label>
+            <input type="number" id="mrp-t" step="0.1" placeholder="e.g. 30">
+            <div class="mrp-hint" id="mrp-hint-t">Typical range —</div>
+          </div>
+          <div class="mrp-field">
+            <label>Pressure / FSR Load</label>
+            <input type="number" id="mrp-p" step="1" placeholder="e.g. 700">
+            <div class="mrp-hint" id="mrp-hint-p">Typical range —</div>
+          </div>
+        </div>
+        <button class="mrp-btn" id="mrp-run">Run Diagnostic</button>
+        <div class="mrp-warn" id="mrp-warn"></div>
+
+        <div id="mrp-report" class="mrp-report">
+          <div class="mrp-status-row">
+            <div class="mrp-light" id="mrp-light"></div>
+            <div>
+              <div class="mrp-status-text" id="mrp-status-text">—</div>
+              <div class="mrp-health" id="mrp-health-text">—</div>
+            </div>
+          </div>
+
+          <div class="mrp-top-grid">
+            <div class="mrp-gauge-box" id="mrp-gauge-box"></div>
+            <div>
+              <div class="mrp-track-wrap">
+                <div class="mrp-track-label"><span>Safe Days Remaining</span><span id="mrp-safe-num"></span></div>
+                <div class="mrp-track" id="mrp-track-safe"><div class="mrp-track-fill" id="mrp-fill-safe"></div><div class="mrp-track-ties"></div><div class="mrp-track-marker" id="mrp-marker-safe"></div></div>
+              </div>
+              <div class="mrp-track-wrap">
+                <div class="mrp-track-label"><span>Expected Ruin</span><span id="mrp-ruin-num"></span></div>
+                <div class="mrp-track" id="mrp-track-ruin"><div class="mrp-track-fill" id="mrp-fill-ruin"></div><div class="mrp-track-ties"></div><div class="mrp-track-marker" id="mrp-marker-ruin"></div></div>
+              </div>
+              <div class="mrp-track-wrap">
+                <div class="mrp-track-label"><span>Accident Risk Timeline</span><span id="mrp-acc-num"></span></div>
+                <div class="mrp-track" id="mrp-track-acc"><div class="mrp-track-fill" id="mrp-fill-acc"></div><div class="mrp-track-ties"></div><div class="mrp-track-marker" id="mrp-marker-acc"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mrp-chart-wrap">
+        <div class="mrp-chart-label">Health % vs Vibration — Reference Curve &amp; Your Reading</div>
+        <div class="mrp-chart-box" id="mrp-chart-box"></div>
+        <div class="mrp-extrap-note" id="mrp-extrap-note" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mrp-tab-dataset" class="mrp-panel" style="display:none;">
+    <div class="mrp-table-wrap">
+      <table class="mrp-table" id="mrp-table"></table>
+    </div>
+    <div class="mrp-save-row">
+      <button class="mrp-btn ghost" id="mrp-save">Save Dataset</button>
+      <button class="mrp-btn ghost" id="mrp-reset">Reset to Default</button>
+      <span class="mrp-msg" id="mrp-save-msg"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Calibrated to the real sensor hardware ranges
+ // আগের কোনো কোড থাকলে তা ঠিকমতো শেষ হয়েছে কি না খেয়াল করুন
+const DEFAULT_DATA = {
+    Vibration_g:      [8.50, 8.60, 8.75, 8.95, 9.20, 9.50, 9.90, 10.30, 10.75, 11.20],
+    
+    // ২৮ থেকে ৩৭ এর মধ্যে ১০টি মান (প্রতি ধাপে ১ করে বাড়ানো হয়েছে)
+    Temperature_C:    [29, 31, 32, 33, 34, 35, 36, 37, 38, 38],
+    
+    // ৩৭০ থেকে ১১০০ এর মধ্যে ১০টি মান (গড়ে ৮০ করে বাড়ানো হয়েছে)
+    Pressure_MPa:     [370, 450, 530, 610, 690, 770, 850, 940, 1020, 1100],
+    
+    Health_Percentage:[100, 95, 90, 85, 75, 65, 50, 35, 15, 5],
+    Condition:        ["Excellent","Excellent","Good","Good","Fair","Warning","Poor","Critical","Danger","Failure"],
+    Change_Days:      [365, 300, 240, 180, 120, 90, 60, 30, 10, 2],
+    Ruined_Days:      [450, 380, 300, 230, 160, 120, 80, 45, 15, 5],
+    Accident_Days:    [600, 500, 400, 300, 210, 160, 110, 60, 25, 10]
+};
+// এরপর আপনার বাকি কোড...;
+  let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  const STATUS_COLOR = { Excellent:"#4fbf7a", Good:"#4fbf7a", Fair:"#e8a63d", Warning:"#e8a63d", Poor:"#e8a63d", Critical:"#e15353", Danger:"#e15353", Failure:"#e15353" };
+
+  // fractional index with linear EXTRAPOLATION beyond both ends (not a flat clamp)
+  function fracIndex(val, arr){
+    const n = arr.length;
+    if (val <= arr[0]){
+      const span = arr[1]-arr[0];
+      return span === 0 ? 0 : (val-arr[0])/span;
+    }
+    if (val >= arr[n-1]){
+      const span = arr[n-1]-arr[n-2];
+      return span === 0 ? n-1 : (n-1) + (val-arr[n-1])/span;
+    }
+    for (let i=0;i<n-1;i++){
+      if (val >= arr[i] && val <= arr[i+1]){
+        const span = arr[i+1]-arr[i];
+        const t = span === 0 ? 0 : (val-arr[i])/span;
+        return i + t;
+      }
+    }
+    return n-1;
+  }
+  function interpAt(fi, arr){
+    const n = arr.length;
+    let i0, i1, t;
+    if (fi <= 0){ i0 = 0; i1 = 1; t = fi; }
+    else if (fi >= n-1){ i0 = n-2; i1 = n-1; t = fi - (n-2); }
+    else { i0 = Math.floor(fi); i1 = i0+1; t = fi - i0; }
+    return arr[i0] + (arr[i1]-arr[i0])*t;
+  }
+  function isOutOfRange(val, arr){ return val < arr[0] || val > arr[arr.length-1]; }
+
+  function predict(v,t,p){
+    const fv = fracIndex(v, data.Vibration_g);
+    const ft = fracIndex(t, data.Temperature_C);
+    const fp = fracIndex(p, data.Pressure_MPa);
+    const avgIdx = (fv*0.45 + ft*0.30 + fp*0.25);
+    const condIdx = Math.round(Math.min(Math.max(avgIdx,0), data.Condition.length-1));
+    return {
+      health: Math.max(0, Math.min(100, interpAt(avgIdx, data.Health_Percentage))),
+      condition: data.Condition[condIdx],
+      safeDays: Math.max(0, interpAt(avgIdx, data.Change_Days)),
+      ruinDays: Math.max(0, interpAt(avgIdx, data.Ruined_Days)),
+      accDays: Math.max(0, interpAt(avgIdx, data.Accident_Days))
+    };
+  }
+
+  function buildTies(container){
+    container.innerHTML = "";
+    for(let i=0;i<12;i++){ const d=document.createElement('div'); container.appendChild(d); }
+  }
+  document.querySelectorAll('.mrp-track-ties').forEach(buildTies);
+
+  function setTrack(fillId, markerId, value, maxValue, color){
+    const pct = Math.max(0, Math.min(100, 100 - (value/maxValue*100)));
+    const fill = document.getElementById(fillId);
+    const marker = document.getElementById(markerId);
+    fill.style.width = pct + "%";
+    fill.style.background = color;
+    marker.style.left = (100-pct) + "%";
+  }
+
+  // update the "typical range" hint text under each input from the current dataset (never goes stale)
+  function updateHints(){
+    const fmt = (a) => {
+      const lo = Math.min(...a), hi = Math.max(...a);
+      const dp = Number.isInteger(lo) && Number.isInteger(hi) ? 0 : 2;
+      return `${lo.toFixed(dp)} – ${hi.toFixed(dp)}`;
+    };
+    document.getElementById('mrp-hint-v').textContent = 'Typical range ' + fmt(data.Vibration_g) + ' g';
+    document.getElementById('mrp-hint-t').textContent = 'Typical range ' + fmt(data.Temperature_C) + ' °C';
+    document.getElementById('mrp-hint-p').textContent = 'Typical range ' + fmt(data.Pressure_MPa);
+  }
+  updateHints();
+
+  // ---- radial gauge (no external library) ----
+  function renderGauge(pct, color){
+    const r = 46, sw = 12, c = 2*Math.PI*r;
+    const offset = c * (1 - Math.max(0,Math.min(100,pct))/100);
+    return `
+    <svg viewBox="0 0 120 120" width="120" height="120">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#2a3646" stroke-width="${sw}"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}"
+        stroke-dasharray="${c}" stroke-dashoffset="${offset}" stroke-linecap="round"
+        transform="rotate(-90 60 60)"/>
+      <text x="60" y="57" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" fill="#ffffff" font-weight="600">${pct.toFixed(0)}%</text>
+      <text x="60" y="73" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="#8a99a8">HEALTH</text>
+    </svg>`;
+  }
+
+  // ---- reference line chart (no external library) ----
+  function renderChart(currentV, currentHealth, outOfRangeV){
+    const W = 460, H = 250, padL = 34, padR = 12, padT = 10, padB = 26;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+
+    const pts = data.Vibration_g.map((v,i)=>({x:v, y:data.Health_Percentage[i]})).sort((a,b)=>a.x-b.x);
+    let xMin = pts[0].x, xMax = pts[pts.length-1].x;
+    const pad = (xMax-xMin)*0.08 || 0.1;
+    xMin -= pad; xMax += pad;
+    if (currentV < xMin) xMin = currentV - pad;
+    if (currentV > xMax) xMax = currentV + pad;
+
+    const X = val => padL + (val-xMin)/(xMax-xMin)*plotW;
+    const Y = val => padT + (1 - val/100)*plotH;
+
+    let linePath = "M" + pts.map(p=>`${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" L");
+    let areaPath = linePath + ` L${X(pts[pts.length-1].x).toFixed(1)},${Y(0).toFixed(1)} L${X(pts[0].x).toFixed(1)},${Y(0).toFixed(1)} Z`;
+
+    let grid = "";
+    [0,25,50,75,100].forEach(g=>{
+      const gy = Y(g).toFixed(1);
+      grid += `<line x1="${padL}" y1="${gy}" x2="${W-padR}" y2="${gy}" stroke="#2a3646" stroke-width="1"/>`;
+      grid += `<text x="${padL-6}" y="${Number(gy)+3}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#8a99a8">${g}</text>`;
+    });
+    const xLabel = `<text x="${padL}" y="${H-8}" font-family="IBM Plex Mono, monospace" font-size="10" fill="#8a99a8">${xMin.toFixed(2)}g</text>
+                     <text x="${W-padR}" y="${H-8}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="10" fill="#8a99a8">${xMax.toFixed(2)}g</text>`;
+
+    const mx = X(currentV), my = Y(currentHealth);
+    const markerColor = "#f2c14e";
+    let extraLine = "";
+    if (outOfRangeV){
+      const edgeX = currentV < pts[0].x ? pts[0].x : pts[pts.length-1].x;
+      const edgeY = currentV < pts[0].x ? pts[0].y : pts[pts.length-1].y;
+      extraLine = `<line x1="${X(edgeX).toFixed(1)}" y1="${Y(edgeY).toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${markerColor}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    }
+    const marker = `${extraLine}<polygon points="${mx},${my-7} ${mx-6},${my+5} ${mx+6},${my+5}" fill="${markerColor}"/>`;
+
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+      ${grid}
+      <path d="${areaPath}" fill="rgba(79,191,122,0.12)" stroke="none"/>
+      <path d="${linePath}" fill="none" stroke="#4fbf7a" stroke-width="2"/>
+      ${pts.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="2.5" fill="#4fbf7a"/>`).join("")}
+      ${marker}
+      ${xLabel}
+    </svg>`;
+  }
+
+  function rangeWarningText(v,t,p){
+    const bad = [];
+    if (isOutOfRange(v, data.Vibration_g)) bad.push('Vibration');
+    if (isOutOfRange(t, data.Temperature_C)) bad.push('Temperature');
+    if (isOutOfRange(p, data.Pressure_MPa)) bad.push('Pressure/FSR');
+    if (bad.length === 0) return null;
+    return `⚠ ${bad.join(', ')} value(s) are outside the calibrated dataset range — the result is estimated using linear extrapolation and may be less accurate.`;
+  }
+
+  document.getElementById('mrp-run').addEventListener('click', function(){
+    const v = parseFloat(document.getElementById('mrp-v').value);
+    const t = parseFloat(document.getElementById('mrp-t').value);
+    const p = parseFloat(document.getElementById('mrp-p').value);
+    const warnBox = document.getElementById('mrp-warn');
+    if (isNaN(v) || isNaN(t) || isNaN(p)){
+      warnBox.style.display = 'block';
+      warnBox.textContent = '❌ Please enter all three values as numbers.';
+      return;
+    }
+    const r = predict(v,t,p);
+    const wtext = rangeWarningText(v,t,p);
+    if (wtext){ warnBox.style.display = 'block'; warnBox.textContent = wtext; }
+    else { warnBox.style.display = 'none'; }
+
+    const color = STATUS_COLOR[r.condition] || "#8a99a8";
+    document.getElementById('mrp-light').style.background = color;
+    document.getElementById('mrp-light').style.color = color;
+    document.getElementById('mrp-status-text').textContent = r.condition;
+    document.getElementById('mrp-status-text').style.color = color;
+    document.getElementById('mrp-health-text').textContent = 'Health: ' + r.health.toFixed(1) + '%';
+
+    document.getElementById('mrp-safe-num').textContent = Math.round(r.safeDays) + ' days';
+    document.getElementById('mrp-ruin-num').textContent = Math.round(r.ruinDays) + ' days';
+    document.getElementById('mrp-acc-num').textContent = Math.round(r.accDays) + ' days';
+
+    const maxDays = Math.max(...data.Accident_Days);
+    setTrack('mrp-fill-safe','mrp-marker-safe', r.safeDays, maxDays, "#4fbf7a");
+    setTrack('mrp-fill-ruin','mrp-marker-ruin', r.ruinDays, maxDays, "#e8a63d");
+    setTrack('mrp-fill-acc','mrp-marker-acc', r.accDays, maxDays, "#e15353");
+
+    document.getElementById('mrp-gauge-box').innerHTML = renderGauge(r.health, color) + '<div class="g-label">Overall Health</div>';
+    document.getElementById('mrp-chart-box').innerHTML = renderChart(v, r.health, isOutOfRange(v, data.Vibration_g));
+
+    const note = document.getElementById('mrp-extrap-note');
+    if (isOutOfRange(v, data.Vibration_g)){
+      note.style.display = 'block';
+      note.textContent = 'The yellow dashed line shows the extrapolated part (value outside the dataset).';
+    } else {
+      note.style.display = 'none';
+    }
+
+    document.getElementById('mrp-report').style.display = 'block';
+  });
+
+  // tabs
+  document.querySelectorAll('.mrp-tab').forEach(tab=>{
+    tab.addEventListener('click', function(){
+      document.querySelectorAll('.mrp-tab').forEach(x=>x.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('mrp-tab-predict').style.display = tab.dataset.tab==='predict' ? 'block':'none';
+      document.getElementById('mrp-tab-dataset').style.display = tab.dataset.tab==='dataset' ? 'block':'none';
+    });
+  });
+
+  // dataset table
+  function renderTable(){
+    const table = document.getElementById('mrp-table');
+    const keys = Object.keys(data);
+    let html = '<tr><th>Parameter</th>';
+    for(let i=0;i<10;i++) html += `<th>#${i+1}</th>`;
+    html += '</tr>';
+    keys.forEach(key=>{
+      html += `<tr><th style="text-align:left">${key}</th>`;
+      data[key].forEach((val,i)=>{
+        html += `<td><input data-key="${key}" data-idx="${i}" value="${val}"></td>`;
+      });
+      html += '</tr>';
+    });
+    table.innerHTML = html;
+  }
+  renderTable();
+
+  document.getElementById('mrp-save').addEventListener('click', function(){
+    const inputs = document.querySelectorAll('#mrp-table input');
+    const draft = JSON.parse(JSON.stringify(data));
+    let ok = true;
+    inputs.forEach(inp=>{
+      const key = inp.dataset.key, idx = parseInt(inp.dataset.idx);
+      if (key === "Condition"){
+        draft[key][idx] = inp.value.trim();
+      } else {
+        const n = parseFloat(inp.value);
+        if (isNaN(n)) { ok = false; }
+        else draft[key][idx] = n;
+      }
+    });
+    if (!ok){
+      document.getElementById('mrp-save-msg').style.color = '#e15353';
+      document.getElementById('mrp-save-msg').textContent = 'Some numeric fields have invalid values — please check.';
+      return;
+    }
+    data = draft;
+    updateHints();
+    document.getElementById('mrp-save-msg').style.color = '#4fbf7a';
+    document.getElementById('mrp-save-msg').textContent = 'Dataset updated ✓';
+  });
+
+  document.getElementById('mrp-reset').addEventListener('click', function(){
+    data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    renderTable();
+    updateHints();
+    document.getElementById('mrp-save-msg').style.color = '#4fbf7a';
+    document.getElementById('mrp-save-msg').textContent = 'Reset to default values.';
+  });
+})();
+</script>
+</body>
+</html>
